@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="iPhone 11 / iOS 17.2.1 上 Relaxin 与 Coruna arm64e 持久越狱的技术复盘：自写原生宿主、Task5 trampoline、exit(224) 根因与重启后验证。">
+  <meta name="theme-color" content="#0d1110">
+  <meta property="og:title" content="Coruna Jailbreak | 从 Safari 到 jailbreakd 常驻">
+  <meta property="og:description" content="一台 iPhone 11 上，自写 arm64e 宿主把官方 Relaxin Engine 完整送到重启交接。">
+  <meta property="og:type" content="article">
+  <title>Coruna Jailbreak · arm64e 真机越狱复盘</title>
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="#top" aria-label="Coruna Jailbreak 项目首页">
+        <span class="brand-mark" aria-hidden="true">C/J</span>
+        <span class="brand-text">coruna <i>/</i> jailbreak</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">菜单</button>
+      <nav class="site-nav" id="site-nav" aria-label="页面导航">
+        <a href="#path">执行链路</a>
+        <a href="#breakthroughs">关键突破</a>
+        <a href="#evidence">真机证据</a>
+        <a href="#repository">复现仓库</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-pip" aria-hidden="true"></span>VERIFIED ON DEVICE / iOS 17.2.1</p>
+          <h1>从 Safari 到<br><span class="hl">jailbreakd</span> 常驻。</h1>
+          <p class="hero-sub">自写 arm64e 宿主驱动官方 Relaxin Engine，完整跑过十二个阶段，并在重启后的用户态继续运行。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#path">拆解完整链路 <span aria-hidden="true">↓</span></a>
+            <a class="btn btn-ghost" href="https://github.com/niyokistone/coruna-jailbreak" target="_blank" rel="noopener noreferrer">查看源代码 <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+
+        <div class="instrument reveal" role="img" aria-label="验证仪表：iPhone 11，iOS 17.2.1，arm64e，Relaxin 阶段 12 比 12 完成，重启后 jailbreakd 与 Sileo 在运行。">
+          <div class="instrument-top" aria-hidden="true">
+            <span class="mono-label">DEVICE VERIFICATION</span>
+            <span class="verified-tag">VERIFIED</span>
+          </div>
+          <div class="instrument-body" aria-hidden="true">
+            <div class="dial-wrap">
+              <div class="dial">
+                <div class="dial-core">
+                  <span class="dial-caption">STAGES COMPLETE</span>
+                  <strong>12<span>/12</span></strong>
+                  <span class="dial-result">RUNTIME HANDOFF</span>
+                </div>
+              </div>
+              <div class="dial-tick tick-a"></div>
+              <div class="dial-tick tick-b"></div>
+              <div class="dial-tick tick-c"></div>
+            </div>
+            <div class="readout-stack">
+              <div class="readout">
+                <span>DEVICE</span>
+                <strong>iPhone 11</strong>
+                <small>A13 · iPhone12,1</small>
+              </div>
+              <div class="readout">
+                <span>SYSTEM</span>
+                <strong>iOS 17.2.1</strong>
+                <small>Build 21C66 · arm64e</small>
+              </div>
+              <div class="readout">
+                <span>AFTER REBOOT</span>
+                <strong class="accent-text">2 / 2 ALIVE</strong>
+                <small>jailbreakd · Sileo</small>
+              </div>
+            </div>
+          </div>
+          <div class="instrument-foot" aria-hidden="true">
+            <span><b class="signal"></b>kernel_access retired</span>
+            <span>reboot carrier ready</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="fact-strip" aria-label="项目摘要">
+      <div class="shell fact-grid">
+        <div class="fact reveal">
+          <span class="fact-num">12</span>
+          <div><strong>Engine 阶段</strong><small>全部由官方状态机推进</small></div>
+        </div>
+        <div class="fact reveal">
+          <span class="fact-num">0</span>
+          <div><strong>伪造的成功状态</strong><small>真实 uid / euid / gid / egid</small></div>
+        </div>
+        <div class="fact reveal">
+          <span class="fact-num">PID 1</span>
+          <div><strong>Launchd 已接入</strong><small>launchdhook · jailbreakd check-in</small></div>
+        </div>
+        <div class="fact reveal">
+          <span class="fact-num">2</span>
+          <div><strong>重启后常驻进程</strong><small>jailbreakd 与 Sileo 实际存活</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section path-section" id="path">
+      <div class="shell path-layout">
+        <div class="path-intro">
+          <h2>十二个阶段，<br>没有跳过任何一个。</h2>
+          <p>真正让这次运行成立的不是某个单独补丁，而是一条从已授权 RX 映射开始、最终把控制权交回用户态的完整状态链。</p>
+          <div class="path-note">
+            <span class="note-index">01</span>
+            <p>入口不是新外写 dylib，而是已映射在 SpringBoard 里的 TweakLoader outer RX 槽。</p>
+          </div>
+          <div class="path-note">
+            <span class="note-index">02</span>
+            <p>RelaxinEngine 保持官方主流程；宿主只补齐凭据提交与缺失符号绑定。</p>
+          </div>
+        </div>
+
+        <ol class="stage-list">
+          <li class="stage reveal">
+            <span class="stage-no">05</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>Privilege escalation</h3><span class="stage-state">COMPLETE</span></div>
+              <p>官方 Engine 独自调用 platformize。adopt trampoline 同步进入宿主 helper，四个真实 ID 归零，/var 可访问。</p>
+              <code>bootstrap_identity_active=true</code>
+            </div>
+          </li>
+          <li class="stage reveal">
+            <span class="stage-no">06</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>Bootstrap preparation</h3><span class="stage-state">COMPLETE</span></div>
+              <p>解压并安装 bootstrap，配置命令环境，发布新的 jbroot，写入 tweak_injection=enabled。</p>
+              <code>bootstrap preparation complete</code>
+            </div>
+          </li>
+          <li class="stage reveal stage-key">
+            <span class="stage-no">07</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>BaseBin trust</h3><span class="stage-state">REAL PUBLISH</span></div>
+              <p>真实随机化 BaseBin CDHash 并发布 trust cache，而不是强制 helper 返回成功的诊断分支。</p>
+              <code>randomized and trust cache published</code>
+            </div>
+          </li>
+          <li class="stage reveal">
+            <span class="stage-no">08</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>Launchd handoff</h3><span class="stage-state">COMPLETE</span></div>
+              <p>boomerang 端口写入 launchd，launchdhook 被注入 PID 1，原语交接完成，jailbreakd 由 launchd 内启动。</p>
+              <code>launchd primitive handoff completed</code>
+            </div>
+          </li>
+          <li class="stage reveal">
+            <span class="stage-no">09</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>Jailbreakd check-in</h3><span class="stage-state">ATTEMPT 1 / OK</span></div>
+              <p>Engine 等待 jailbreakd 反向联系，首次尝试即返回 status=0。</p>
+              <code>check-in completed attempt=1</code>
+            </div>
+          </li>
+          <li class="stage reveal">
+            <span class="stage-no">10</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>SystemHook activation</h3><span class="stage-state">COMPLETE</span></div>
+              <p>systemhook.dylib 载荷就绪并进入激活阶段，用户态 hook 框架开始接管。</p>
+              <code>systemhook.dylib ready</code>
+            </div>
+          </li>
+          <li class="stage reveal">
+            <span class="stage-no">11</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>Bootstrap finalization</h3><span class="stage-state">COMPLETE</span></div>
+              <p>initial 路径执行 prep_bootstrap，bootstrap finalization 完整结束。</p>
+              <code>bootstrap finalization completed</code>
+            </div>
+          </li>
+          <li class="stage reveal stage-final">
+            <span class="stage-no">12</span>
+            <div class="stage-marker" aria-hidden="true"></div>
+            <div class="stage-copy">
+              <div class="stage-head"><h3>Userspace reboot</h3><span class="stage-state">PERSISTED</span></div>
+              <p>进入 reboot_ready，内核访问安全退役。新用户态启动后 jailbreakd 与 Sileo 持续存活。</p>
+              <code>kernel_access_finalize status=0</code>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section breakthroughs" id="breakthroughs">
+      <div class="shell">
+        <div class="section-head">
+          <h2>三个转折点，<br>把失败变成可解释的结果。</h2>
+          <p>不是绕过错误，而是逐层找到真正阻断的位置，再用保持官方语义的方式跨过去。</p>
+        </div>
+
+        <div class="bento">
+          <article class="tile tile-task5 reveal">
+            <div class="tile-head">
+              <span class="tile-index">A / TASK 05</span>
+              <span class="tile-chip">OFFICIAL STATE</span>
+            </div>
+            <h3>让官方状态机<br>自己说出成功。</h3>
+            <p>旧 Engine 的 fork 式 adopt 无法直接移植到多线程 SpringBoard。最终方案保留官方 platformize 与后置校验，只把旧 adopt 入口换成 PAC 签名的同步 trampoline。</p>
+            <div class="log-slab" aria-label="真实日志节选">
+              <div><span class="log-arrow">→</span><span class="log-muted">privilege escalation</span> begin</div>
+              <div><span class="log-arrow">→</span>platform checkpoint accepted</div>
+              <div class="log-strong"><span class="log-arrow">→</span>privilege escalation complete</div>
+              <div class="log-indent log-accent">uid=0 euid=0 gid=0 egid=0 /var_access=true</div>
+            </div>
+            <div class="tile-foot"><span>host ↔ Engine</span><span>IA / key 0 / div 0</span></div>
+          </article>
+
+          <article class="tile tile-exit reveal">
+            <div class="tile-head">
+              <span class="tile-index">B / EXIT 224</span>
+              <span class="tile-chip tile-chip-dark">ROOT CAUSE</span>
+            </div>
+            <div class="exit-code" aria-label="exit 224">exit(224)</div>
+            <h3>进程消失，不是内核崩了。</h3>
+            <p>Stage7 深层 libchoma / libxpf 代码调用了仍未解析的宿主导入，落入自写 <code>_rlx_external_trap</code> 并主动退出。补齐实时 dlsym 后同一 helper 正常返回。</p>
+            <div class="exit-path" aria-label="故障链">
+              <span>randomizing…</span><i aria-hidden="true">→</i><span>missing import</span><i aria-hidden="true">→</i><span>0xE0</span>
+            </div>
+          </article>
+
+          <article class="tile tile-trust reveal">
+            <div class="tile-head">
+              <span class="tile-index">C / TRUST BOUNDARY</span>
+              <span class="tile-chip">NO FAKE RETURN</span>
+            </div>
+            <h3>把“假成功”换成真实发布。</h3>
+            <p>强制 helper 返回 0 只能换来后续 stage85 Bad executable。只有原始 libjailbreak 与完整导入解析同时到位，真实 trust cache 发布才成立。</p>
+            <div class="trust-track" aria-hidden="true">
+              <span class="track-label">诊断短接</span>
+              <div class="track track-false"><i></i></div>
+              <span class="track-value">stage85</span>
+              <span class="track-label">最终方案</span>
+              <div class="track track-real"><i></i></div>
+              <span class="track-value accent-text">published</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section evidence-section" id="evidence">
+      <div class="shell">
+        <div class="section-head evidence-head">
+          <h2>设备自己留下的证据。</h2>
+          <p>所有结论都来自真机返回值、官方 Engine 日志与重启后进程，而不是脚本里的预期输出。</p>
+        </div>
+
+        <div class="evidence-console reveal">
+          <div class="console-top">
+            <div class="terminal-tabs" role="tablist" aria-label="真机证物分类">
+              <button role="tab" id="tab-logs" aria-selected="true" aria-controls="panel-logs" tabindex="0" type="button">Engine 日志</button>
+              <button role="tab" id="tab-procs" aria-selected="false" aria-controls="panel-procs" tabindex="-1" type="button">重启后进程</button>
+              <button role="tab" id="tab-hashes" aria-selected="false" aria-controls="panel-hashes" tabindex="-1" type="button">构建哈希</button>
+            </div>
+            <button class="copy-btn" id="copy-evidence" type="button" data-state="idle">复制当前证据</button>
+          </div>
+
+          <div class="console-body">
+            <div class="console-rail" aria-hidden="true">
+              <span>READ ONLY</span>
+              <span>device capture</span>
+            </div>
+            <div class="panels">
+              <div role="tabpanel" id="panel-logs" aria-labelledby="tab-logs" tabindex="0">
+                <pre class="terminal"><span class="ln"><span class="t-muted">[05]</span> privilege escalation complete <span class="t-accent">bootstrap_identity_active=true</span></span>
+<span class="ln"><span class="t-muted">[06]</span> bootstrap preparation complete</span>
+<span class="ln"><span class="t-muted">[07]</span> <span class="t-accent">randomizing BaseBin CDHashes and bootstrapping trust</span></span>
+<span class="ln">     BaseBin CDHashes randomized and trust cache published</span>
+<span class="ln">     BaseBin trust cache verified for jbctl, opainject, and launchdhook</span>
+<span class="ln"><span class="t-muted">[08]</span> launchd primitive handoff completed</span>
+<span class="ln"><span class="t-muted">[09]</span> jailbreakd check-in completed attempt=1</span>
+<span class="ln"><span class="t-muted">[10]</span> SystemHook activation</span>
+<span class="ln"><span class="t-muted">[11]</span> bootstrap finalization completed</span>
+<span class="ln">     phase=reboot_ready begin; waiting for the reboot</span>
+<span class="ln">     phase=kernel_access_finalize status=0; access retired</span>
+<span class="ln t-accent">[ok] handoff chain finished</span><span class="caret" aria-hidden="true"></span></pre>
+              </div>
+
+              <div role="tabpanel" id="panel-procs" aria-labelledby="tab-procs" tabindex="0" hidden>
+                <div class="proc-grid" role="table" aria-label="重启后的进程">
+                  <div class="proc-row proc-header" role="row"><span role="columnheader">PROCESS</span><span role="columnheader">PID</span><span role="columnheader">ROLE</span><span role="columnheader">STATE</span></div>
+                  <div class="proc-row" role="row"><span role="cell" class="proc-name">launchd</span><span role="cell">1</span><span role="cell" class="proc-desc">PID 1 · launchdhook host</span><span role="cell"><b class="run-state">RUNNING</b></span></div>
+                  <div class="proc-row" role="row"><span role="cell" class="proc-name">jailbreakd</span><span role="cell">611</span><span role="cell" class="proc-desc">越狱守护进程 · check-in 成功</span><span role="cell"><b class="run-state">RUNNING</b></span></div>
+                  <div class="proc-row" role="row"><span role="cell" class="proc-name">SpringBoard</span><span role="cell">622</span><span role="cell" class="proc-desc">重启后的新用户态界面</span><span role="cell"><b class="run-state">RUNNING</b></span></div>
+                  <div class="proc-row" role="row"><span role="cell" class="proc-name">Sileo</span><span role="cell">830</span><span role="cell" class="proc-desc">包管理器 · 真实拉起</span><span role="cell"><b class="run-state">RUNNING</b></span></div>
+                  <div class="proc-row" role="row"><span role="cell" class="proc-name">MobileSafari</span><span role="cell">848</span><span role="cell" class="proc-desc">系统浏览器</span><span role="cell"><b class="run-state">RUNNING</b></span></div>
+                </div>
+                <p class="panel-note">检查时系统共 353 个进程。原注入进程 pid434 已退出，以上为重启后新用户态中观察到的进程。</p>
+              </div>
+
+              <div role="tabpanel" id="panel-hashes" aria-labelledby="tab-hashes" tabindex="0" hidden>
+                <div class="hash-list">
+                  <div class="hash-row"><span>Engine candidate B</span><code>144e47a6ec952aaad0d4d30b7eb667c48824db6f8c23797f74573fef0f80d212</code></div>
+                  <div class="hash-row"><span>Raw candidate E <small>含私有端点的成功原件，未发布</small></span><code>1e9b235fd647173cc2ef4122dc2c5245f84b53d33aac78646ba0c42a3f6c9766</code></div>
+                  <div class="hash-row"><span>Outer candidate E <small>已发布为公开来源 recipe</small></span><code>e3a6801dd3736bb5a1b772f56e3171666a3381c63d891e8621a6e08676ccb6bb</code></div>
+                </div>
+                <p class="panel-note">公开源码中的服务器地址已替换为 RFC 5737 占位符，所以重新构建后的 raw 哈希会不同。发布仓库不包含成功时的私有端点二进制。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section repo-section" id="repository">
+      <div class="shell repo-grid">
+        <div class="repo-build reveal">
+          <h2>不是一键脚本。<br>是一份可复现的工程配方。</h2>
+          <p>发布仓库只保留原创 glue code、补丁与说明。上游利用链、TweakLoader、Relaxin 以及任何私有服务器配置都需要你自备。</p>
+          <div class="code-window" aria-label="构建步骤">
+            <div class="code-title"><span>reproduce.sh</span><span>3 steps</span></div>
+            <pre><span class="c-comment"># 01 / 先替换源码中的占位端点，再构建 raw 宿主</span>
+<span class="c-accent">cd</span> src/host && ./build_loader.sh
+
+<span class="c-comment"># 02 / 给自备的官方 arm64e Engine 切片应用 trampoline</span>
+<span class="c-accent">python3</span> tools/patch_relaxin_engine.py \
+  official.arm64e patched.engine
+
+<span class="c-comment"># 03 / 写入 outer 的已授权 RX 槽并修复 CodeDirectory</span>
+<span class="c-accent">PYTHONPATH</span>=src/transport python3 \
+  src/transport/patch_outer_direct.py \
+  --base TweakLoader.dylib \
+  --raw src/host/build/loader_L1.raw \
+  --output TweakLoader.patched.dylib</pre>
+          </div>
+        </div>
+
+        <aside class="manifest reveal" aria-label="仓库关键文件">
+          <div class="manifest-head">
+            <span>RELEASE MANIFEST</span>
+            <span>main / public</span>
+          </div>
+          <a class="file-row" href="https://github.com/niyokistone/coruna-jailbreak/blob/main/src/host/loader.c" target="_blank" rel="noopener noreferrer">
+            <span class="file-type">C</span>
+            <span><strong>src/host/loader.c</strong><small>raw arm64e 宿主 · 完整 dlsym 修复 · 阶段遥测</small></span>
+            <span class="file-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="file-row" href="https://github.com/niyokistone/coruna-jailbreak/blob/main/src/engine/adopt_trampoline.S" target="_blank" rel="noopener noreferrer">
+            <span class="file-type">ASM</span>
+            <span><strong>src/engine/adopt_trampoline.S</strong><small>Task5 adopt 同步桥 · PAC blraaz · 56 bytes</small></span>
+            <span class="file-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="file-row" href="https://github.com/niyokistone/coruna-jailbreak/blob/main/tools/patch_relaxin_engine.py" target="_blank" rel="noopener noreferrer">
+            <span class="file-type">PY</span>
+            <span><strong>tools/patch_relaxin_engine.py</strong><small>输入输出 SHA-256 强制校验</small></span>
+            <span class="file-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="file-row" href="https://github.com/niyokistone/coruna-jailbreak/blob/main/src/transport/patch_outer_direct.py" target="_blank" rel="noopener noreferrer">
+            <span class="file-type">PY</span>
+            <span><strong>src/transport/patch_outer_direct.py</strong><small>outer RX 槽注入 · 双 slice CodeDirectory 修复</small></span>
+            <span class="file-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="file-row" href="https://github.com/niyokistone/coruna-jailbreak/blob/main/README.md" target="_blank" rel="noopener noreferrer">
+            <span class="file-type">MD</span>
+            <span><strong>README.md</strong><small>完整原理 · 构建方法 · 调试经验 · 隐私边界</small></span>
+            <span class="file-arrow" aria-hidden="true">↗</span>
+          </a>
+          <div class="manifest-foot">
+            <span class="verified-tag">SOURCE ONLY</span>
+            <span>无第三方二进制 · 无私有端点 · MIT</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-grid">
+      <div>
+        <a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true">C/J</span><span class="brand-text">coruna <i>/</i> jailbreak</span></a>
+        <p>一项关于可解释性、状态保持与真实设备验证的越狱工程记录。</p>
+      </div>
+      <div class="footer-meta">
+        <p>仅用于自有或获准测试的设备。仓库不包含 Coruna、TweakLoader、Relaxin 的二进制发行物。</p>
+        <p class="footer-small">© 2026 niyokistone · 脱敏公开版本 · <a href="https://github.com/niyokistone/coruna-jailbreak/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE</a></p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
