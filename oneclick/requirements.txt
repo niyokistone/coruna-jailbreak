@@ -1,0 +1,6 @@
+# Mock/dashboard backend
+aiohttp>=3.9
+
+# Required only for the real RSD Safari driver (RSD quirks depend on the
+# installed pymobiledevice3 build; use the version compatible with your host).
+pymobiledevice3

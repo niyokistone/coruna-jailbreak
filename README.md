@@ -9,10 +9,16 @@
 TweakLoader outer，再由自写 raw arm64e 宿主加载并驱动官方 Relaxin v0.5.7
 Engine，最终完成持久越狱。
 
-> **这是研究用源码与补丁配方，不是一键越狱工具。** 仓库不包含 Coruna、
-TweakLoader、Relaxin 或其预编译/破解二进制。请从各自上游取得你有权使用的
-组件；只在你拥有或获准测试的设备上使用。不同 iOS 版本、SoC、二进制构建都
-可能需要重新定位偏移，未在本仓库测试范围外的设备上验证。
+项目同时提供一个本机运行的 [**One-Click Console**](oneclick/README.md)：把已验证
+链路收敛为一个「一键越狱」按钮，实时展示探针、Engine 阶段与重启后进程。公开
+版本可以用显式 `--mock` 在本机直接体验完整交互；真实模式采用自带后端配置，不
+包含私有端点或二进制。
+
+> **核心越狱研究仍是源码与补丁配方；公开一键控制台默认是显式 MOCK 演示。**
+> 仓库不包含 Coruna、TweakLoader、Relaxin 或其预编译/破解二进制，也没有可直接
+> 公网访问的一键利用服务。请从各自上游取得你有权使用的组件；只在你拥有或获准
+> 测试的设备上使用。不同 iOS 版本、SoC、二进制构建都可能需要重新定位偏移，未在
+> 本仓库测试范围外的设备上验证。
 
 ## 已验证的结果
 
@@ -172,6 +178,9 @@ bootstrap finalization，并通过 reboot carrier 进入新用户态。
 | [`src/engine/adopt_trampoline.S`](src/engine/adopt_trampoline.S) | Task5 adopt 桥 trampoline 汇编 |
 | [`src/engine/adopt_trampoline.bin`](src/engine/adopt_trampoline.bin) | 上述 56 B trampoline 的汇编产物 |
 | [`tools/patch_relaxin_engine.py`](tools/patch_relaxin_engine.py) | 对用户自备的固定官方 arm64e Engine 应用 trampoline，并校验输入/输出 SHA-256 |
+| [`oneclick/`](oneclick/) | 一键越狱控制台：aiohttp 后端、SSE、前端、可选 RSD 自动化驱动、MOCK 演示与测试 |
+| [`local_relay.py`](local_relay.py) | 供控制台托管的本机 HTTP 中继，上游默认占位符，由环境变量指定 |
+| [`tools/pymd_userspace.py`](tools/pymd_userspace.py) | 只读进程探测使用的 pymobiledevice3 包装器 |
 
 ### 成功运行时的哈希（不含私有二进制）
 
@@ -188,6 +197,20 @@ patched Engine produced by tools/patch_relaxin_engine.py
 input official arm64e Engine slice expected by that tool
   bec95588b2a90d7dbf5cf93d82e64fd33a1744fdc9f5a6bfd83f1c1883a630bd
 ```
+
+## 一键控制台预览
+
+```bash
+cd oneclick
+python -m pip install -r requirements.txt
+python server.py --mock --port 8765
+```
+
+打开 `http://127.0.0.1:8765/`。Mock 明确标注为本地模拟，不访问设备或上游；真实
+模式需要自行部署上游、配置自己的 RSD 地址与三份匹配哈希的本地文件。完整配置、
+成功判据、安全边界和测试说明见 [`oneclick/README.md`](oneclick/README.md)。
+
+![Coruna Jailbreak One-Click Console MOCK success screen](docs/assets/oneclick-console.png)
 
 ## 构建宿主
 

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d1110">
+  <meta name="description" content="Coruna Jailbreak 本机运行的一键越狱操作台，支持显式 MOCK 演示与自带后端的实机模式">
+  <title>Coruna Jailbreak · 一键越狱操作台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#console">跳至操作台</a>
+
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#top" aria-label="Coruna Jailbreak 操作台首页">
+        <span class="brand-mark" aria-hidden="true">C/J</span>
+        <span class="brand-copy">
+          <span class="brand-name">Coruna Jailbreak</span>
+          <span class="brand-sub">OPERATOR CONSOLE</span>
+        </span>
+      </a>
+      <div class="topbar-meta">
+        <span class="mode-chip" id="modeChip">LOCAL OPERATOR</span>
+        <span class="link-state" id="linkState" data-state="checking">
+          <i aria-hidden="true"></i><span id="linkStateText">连接后端</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="top">
+    <section class="page-head" aria-labelledby="pageTitle">
+      <div class="page-head-copy">
+        <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> LOCAL OPERATOR CONSOLE <span class="eyebrow-slash">/</span> SELF-HOSTED</p>
+        <h1 id="pageTitle">一键越狱，<br><span>直到 <span class="hero-tail">jailbreakd 常驻。</span></span></h1>
+      </div>
+      <p class="page-sub">为已验证的 iPhone 11 · iOS 17.2.1 构建。一次触发，沿真实探针看见从 Safari 到用户态重启的每一步。</p>
+    </section>
+
+    <section class="console-grid" id="console" aria-label="一键越狱操作台">
+      <article class="panel launch-panel" id="launchPanel" data-state="checking">
+        <header class="panel-head">
+          <div>
+            <p class="kicker">PRIMARY CONTROL</p>
+            <h2>越狱控制台</h2>
+          </div>
+          <div class="elapsed-box">
+            <span class="mini-label">ELAPSED</span>
+            <strong id="elapsed">00:00.0</strong>
+          </div>
+        </header>
+
+        <div class="status-block" aria-live="polite">
+          <div class="status-top">
+            <span class="status-pill" id="statusPill" data-state="checking"><i aria-hidden="true"></i><span id="statusLabel">检查中</span></span>
+            <span class="run-id" id="runId">NO ACTIVE RUN</span>
+          </div>
+          <h3 id="headline">正在检查</h3>
+          <p id="detail">正在读取设备状态与前置条件。</p>
+          <div class="error-box" id="errorBox" hidden>
+            <strong id="errorTitle"></strong>
+            <p id="errorHint"></p>
+          </div>
+        </div>
+
+        <div class="action-zone">
+          <button id="runButton" type="button" class="primary-action" disabled aria-describedby="armHint">
+            <span class="action-copy">
+              <span class="action-label" id="buttonText">一键越狱</span>
+              <small id="buttonSub">等待就绪</small>
+            </span>
+            <span class="action-mark" aria-hidden="true"><span id="actionGlyph">→</span></span>
+          </button>
+
+          <label class="arm-row" for="armCheck">
+            <input type="checkbox" id="armCheck">
+            <span class="checkbox-visual" aria-hidden="true"><span class="tick"></span></span>
+            <span class="arm-copy">
+              <strong>我确认这台设备归我所有或已获明确授权</strong>
+              <small id="armHint">了解越狱会修改系统状态。勾选即解锁主按钮；一次点击后由后端完成全部步骤。</small>
+            </span>
+          </label>
+        </div>
+
+        <footer class="panel-foot">
+          <span><i class="foot-dot" aria-hidden="true"></i> 单次触发 · 不自动重试</span>
+          <span>成功后不会重复运行</span>
+        </footer>
+      </article>
+
+      <aside class="side-rail" aria-label="设备与运行前检查">
+        <section class="panel device-panel" aria-labelledby="deviceTitle">
+          <header class="panel-head compact">
+            <div>
+              <p class="kicker">DEVICE READOUT</p>
+              <h2 id="deviceTitle">设备状态</h2>
+            </div>
+            <span class="device-badge" id="deviceBadge" data-state="checking"><i aria-hidden="true"></i><span id="deviceBadgeText">检查中</span></span>
+          </header>
+          <div class="device-main">
+            <div>
+              <p class="device-name">iPhone 11</p>
+              <p class="device-spec">iPhone12,1 · iOS 17.2.1 · arm64e</p>
+            </div>
+          </div>
+          <dl class="readout-grid">
+            <div>
+              <dt>连接</dt>
+              <dd id="deviceLink">读取中</dd>
+            </div>
+            <div>
+              <dt>jailbreakd</dt>
+              <dd id="jbdPid">未出现</dd>
+            </div>
+            <div>
+              <dt>Sileo</dt>
+              <dd id="sileoPid">未出现</dd>
+            </div>
+          </dl>
+          <p class="device-note" id="deviceNote">只读进程探测，不向设备写入任何内容。</p>
+        </section>
+
+        <section class="panel preflight-panel" aria-labelledby="preflightTitle">
+          <header class="panel-head compact">
+            <div>
+              <p class="kicker">READINESS</p>
+              <h2 id="preflightTitle">运行前检查</h2>
+            </div>
+            <span class="check-count" id="checkCount">检查中</span>
+          </header>
+          <ul class="check-list" id="checkList" role="list" aria-live="polite">
+            <li class="check-row is-loading"><span class="check-mark" aria-hidden="true"></span><span><strong>正在读取前置条件</strong><small>候选哈希、RSD 配置与远端暂存状态</small></span></li>
+          </ul>
+          <p class="preflight-foot" id="preflightFoot">校验只读执行，不会上传或重新部署任何载荷。</p>
+        </section>
+      </aside>
+    </section>
+
+    <section class="telemetry-grid" aria-label="实时遥测">
+      <article class="panel timeline-panel" aria-labelledby="timelineTitle">
+        <header class="panel-head">
+          <div>
+            <p class="kicker">LIVE TRACE</p>
+            <h2 id="timelineTitle">阶段时间线</h2>
+          </div>
+          <span class="phase-count" id="phaseCount">0 / 6</span>
+        </header>
+
+        <div class="engine-readout">
+          <div class="engine-main">
+            <span class="mini-label">ENGINE TASK</span>
+            <strong id="engineTask">等待外层宿主</strong>
+          </div>
+          <div class="engine-meta">
+            <span id="enginePos">-- / 12</span>
+            <span id="engineHeartbeat">无心跳</span>
+          </div>
+        </div>
+        <div class="task-rail" id="taskRail" aria-label="Engine Task 5 到 12 进度"></div>
+        <ol class="timeline" id="timeline" aria-label="越狱阶段"></ol>
+      </article>
+
+      <article class="panel terminal-panel" aria-labelledby="terminalTitle">
+        <header class="terminal-head">
+          <div>
+            <p class="kicker">LIVE TELEMETRY</p>
+            <h2 id="terminalTitle">探针与日志</h2>
+          </div>
+          <div class="terminal-tools">
+            <div class="filter-group" role="group" aria-label="日志过滤">
+              <button type="button" class="filter-btn" data-filter="key" aria-pressed="true">关键事件</button>
+              <button type="button" class="filter-btn" data-filter="all" aria-pressed="false">全部原始</button>
+            </div>
+            <button type="button" id="copyLog" class="ghost-btn">复制日志</button>
+          </div>
+        </header>
+        <div class="terminal-statusbar">
+          <span class="stream-state" id="streamState" data-state="connecting"><i aria-hidden="true"></i><span id="streamStateText">SSE CONNECTING</span></span>
+          <span id="eventCount">0 EVENTS</span>
+        </div>
+        <div id="terminal" class="terminal" role="log" aria-live="off" aria-label="实时探针与日志" tabindex="0">
+          <div id="terminalEmpty" class="terminal-empty">
+            <span class="empty-glyph" aria-hidden="true">›_</span>
+            <p>尚未收到运行事件</p>
+            <small>勾选授权并点击“一键越狱”。探针、页面阶段与只读进程结果会在这里实时出现。</small>
+          </div>
+          <div id="terminalLines" class="terminal-lines"></div>
+        </div>
+        <footer class="terminal-foot">
+          <span>证据逐条落盘到 oneclick/state/runs/&lt;run&gt;/</span>
+          <span id="lastSeq">SEQ 0</span>
+        </footer>
+      </article>
+    </section>
+
+    <footer class="page-footer">
+        <span>仅监听本机回环地址 · 本地工作台</span>
+      <span>raw ring 会被原生日志挤出，本机快照与逐条探针不会丢。</span>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

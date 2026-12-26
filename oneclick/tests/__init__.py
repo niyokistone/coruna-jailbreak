@@ -1,0 +1,1 @@
+"""Coruna one-click tests."""

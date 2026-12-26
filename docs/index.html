@@ -26,6 +26,7 @@
       <nav class="site-nav" id="site-nav" aria-label="页面导航">
         <a href="#path">执行链路</a>
         <a href="#breakthroughs">关键突破</a>
+        <a href="#oneclick">一键控制台</a>
         <a href="#evidence">真机证据</a>
         <a href="#repository">复现仓库</a>
       </nav>
@@ -256,6 +257,41 @@
               <span class="track-value accent-text">published</span>
             </div>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section oneclick-section" id="oneclick">
+      <div class="shell oneclick-layout">
+        <div class="oneclick-copy reveal">
+          <span class="oneclick-label">NEW / SELF-HOSTED CONSOLE</span>
+          <h2>一键越狱，<br>每一步都有<span>真凭实据。</span></h2>
+          <p>Coruna Jailbreak 把验证过的链路收敛成一个按钮。它不靠计时器编造进度，只把真实探针、Engine 任务更新和重启后的只读进程翻译成看得懂的现场。</p>
+          <div class="oneclick-actions">
+            <a class="btn btn-primary" href="https://github.com/niyokistone/coruna-jailbreak/tree/main/oneclick" target="_blank" rel="noopener noreferrer">查看一键控制台 <span aria-hidden="true">↗</span></a>
+            <span class="oneclick-mode"><b aria-hidden="true"></b>显式 MOCK 可本地试用</span>
+          </div>
+          <ol class="oneclick-points">
+            <li><span>01</span><div><strong>授权后，只点一次</strong><small>单飞状态机阻止重复触发，内核阶段出错不自动重试。</small></div></li>
+            <li><span>02</span><div><strong>证据先落盘，再推进</strong><small>环形缓冲会覆盖，本机 probes.jsonl 保留早期交接与最终日志。</small></div></li>
+            <li><span>03</span><div><strong>重启后看见进程才算成功</strong><small>只认新用户态中的 jailbreakd，Sileo 同时存活是更强判据。</small></div></li>
+          </ol>
+        </div>
+
+        <div class="oneclick-showcase reveal">
+          <div class="showcase-bar" aria-hidden="true">
+            <span class="showcase-live"><b></b>MOCK · 本地演示</span>
+            <span class="showcase-address">127.0.0.1:8765</span>
+            <span class="showcase-state">13.8s / COMPLETE</span>
+          </div>
+          <div class="showcase-screen">
+            <img src="assets/oneclick-console.png" width="1788" height="1121" loading="lazy" alt="Coruna Jailbreak 一键越狱操作台 MOCK 成功界面：显示越狱完成、jailbreakd PID 611、Sileo PID 830，并明确标注为 MOCK 本地演示。">
+          </div>
+          <div class="showcase-caption">
+            <span><i>01</i> 勾选授权后按钮变为琥珀色</span>
+            <span><i>02</i> SSE 实时推送阶段与探针</span>
+            <span><i>03</i> 终态保留完整运行证据</span>
+          </div>
         </div>
       </div>
     </section>
